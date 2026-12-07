@@ -539,3 +539,4 @@ a.tile:hover{border-color:var(--navy);transform:translateY(-4px);box-shadow:0 20
 }
 @media (min-width:1081px){.hero-tabs{margin-right:190px}}
 @media (max-width:720px){.scroll-cue{display:none}}
+.pd-ph.prod{aspect-ratio:1/1}

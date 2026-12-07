@@ -695,7 +695,7 @@ def page_product(lang, p):
         related += [PR[i] for sid in p['spaces'] for i in SP[sid]['products'] if i != p['id'] and PR[i] not in related][:3 - len(related)]
     qurl = url(cur, lp(lang, 'contact/quote/')) + '?product=' + p['id']
     body += f'''<div class="page"><div class="wrap">
-<div class="block pd-top"><figure class="pd-ph rv"><img src="{img(cur, p['img'])}" alt="{esc(t['name'])}" style="object-position:{p['pos']}"><figcaption>{L('적용 예시 이미지 · 제품 사진 준비 중', 'Illustrative application image')}</figcaption></figure>
+<div class="block pd-top">{f'<figure class="pd-ph prod rv"><img src="{img(cur, p["photo"])}" alt="{esc(t["name"])}"><figcaption>{L("제품 사진", "Product photo")}</figcaption></figure>' if p.get('photo') else f'<figure class="pd-ph rv"><img src="{img(cur, p["img"])}" alt="{esc(t["name"])}" style="object-position:{p["pos"]}"><figcaption>{L("적용 예시 이미지 · 제품 사진 준비 중", "Illustrative application image")}</figcaption></figure>'}
 <div class="pd-info rv d1"><span class="tag">No.{p['no']:02d} · {esc(g[lang]['name'])}</span><h2>{esc(t['name'])}</h2><p class="en">{esc(other)}</p><p class="sum">{esc(t['sum'])}</p><div class="chipset">{chips}</div>
 <div class="btns"><a class="btn btn-pri" href="{qurl}">{L('견적·샘플 문의', 'Request a Quote')} {ARROW}</a><a class="btn btn-line" href="{doc_mail(lang, p)}">{L('자료 요청', 'Request documents')}</a></div>
 <div class="pd-origin"><span><b>{L('제조원', 'Manufacturer')}</b>{L('숴싱 신소재(중국)', 'Shuoxing New Materials (China)')}</span><span><b>{L('공급', 'Supplied by')}</b>EXOSKIN</span></div></div></div>
