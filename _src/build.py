@@ -3,10 +3,11 @@
 실행: python3 build.py  → ../eco-shield/ 에 HTML 생성 (assets 폴더는 그대로 둠)
 """
 import os, json, html, datetime
+from urllib.parse import quote
 from content import SITE, GROUPS, PRODUCTS, SECTORS, SPACES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.normpath(os.path.join(HERE, '..', 'eco-shield'))
+OUT = os.environ.get('ES_OUT') or os.path.normpath(os.path.join(HERE, '..', 'eco-shield'))  # 저장소 루트로 빌드: ES_OUT=.. python3 build.py
 TODAY = '2026-11-18'
 
 G = {g['id']: g for g in GROUPS}
@@ -110,7 +111,7 @@ def nav(lang):
             ('해외 사례', 'Global Projects', 'projects/global/')]),
         ('resources', '자료실', 'Resources', 'resources/', [
             ('카탈로그·브로슈어', 'Catalogs & Brochures', 'resources/catalogs/'),
-            ('TDS·SDS', 'TDS & SDS', 'resources/data-sheets/'),
+            ('TDS·SDS 요청', 'Request TDS & SDS', 'resources/data-sheets/'),
             ('시방서·시공가이드', 'Specs & Application Guides', 'resources/guides/'),
             ('영상', 'Videos', 'resources/videos/')]),
         ('news', '홍보센터', 'Newsroom', 'news/notices/', [
@@ -302,6 +303,18 @@ def note_test(lang):
     return ('<p class="note">※ 표기된 수치는 제조사(중국 GB 등) 시험 기준이며, 국내 인증 취득 전입니다. 국내 인증·시험 결과는 확보 후 별도 표기합니다.</p>' if lang == 'ko' else
             '<p class="note">※ Values are based on the manufacturer\'s tests (Chinese GB standards, etc.). They do not imply compliance with EN, ASTM/UL or other regional standards unless stated.</p>')
 
+def doc_mail(lang, p=None):
+    """TDS·SDS 등 자료 요청 이메일(mailto) 링크. 자료는 홈페이지에 게시하지 않고 요청 시 개별 제공한다."""
+    k = lang == 'ko'
+    name = p[lang]['name'] if p else ''
+    if k:
+        subj = '[자료 요청] %s TDS·SDS' % name if p else '[자료 요청] TDS·SDS'
+        body = '회사명:\n담당자:\n연락처:\n요청 제품: %s\n요청 자료(TDS / SDS / 시험성적서):\n용도·현장:\n' % name
+    else:
+        subj = '[Document request] %s TDS/SDS' % name if p else '[Document request] TDS/SDS'
+        body = 'Company:\nName:\nCountry:\nProduct: %s\nDocuments needed (TDS / SDS / test report):\nApplication / project:\n' % name
+    return 'mailto:%s?subject=%s&amp;body=%s' % (SITE['email'], quote(subj, safe=''), quote(body, safe=''))
+
 def form_field(label, name, typ='text', req=False, full=False, opts=None, hint='', ph=''):
     r = ' required' if req else ''
     lab = '<label for="f-%s">%s%s</label>' % (name, esc(label), '<em>*</em>' if req else '')
@@ -372,7 +385,7 @@ def page_home(lang):
         items = ''.join('<li>%s</li>' % esc(p[lang]['name']) for p in PRODUCTS if p['group'] == g['id'])
         gcards += f'''<a class="gcard rv d{i}" href="{url(cur, lp(lang, group_path(g)))}"><img src="{img(cur, g['img'])}" alt="" loading="lazy"><span class="arrow">{ARROW}</span><div class="in"><span class="num">0{i+1} · {esc(g[lang]['short'])}</span><h3>{esc(g[lang]['name'])}</h3><p>{esc(g[lang]['lead'])}</p><ul>{items}</ul></div></a>'''
     products = f'''<section class="sec"><div class="wrap">
-{sec_hd('Products', L('4개 제품군, 11가지<br>에어로젤 솔루션', 'Four families,<br>eleven aerogel solutions'), L('방화·단열 도료부터 펠트, 필름까지. 칠하고, 감싸고, 붙이는 방식으로 현장 조건에 맞춰 선택하세요.', 'Coatings, blankets and film: paint it, wrap it or stick it, whatever your site requires.'), '<a class="more rv" href="%s">%s %s</a>' % (url(cur, lp(lang, 'products/')), L('전체 제품 보기', 'All products'), ARROW))}
+{sec_hd('Products', L('4개 제품군, 12가지<br>에어로젤 솔루션', 'Four families,<br>twelve aerogel solutions'), L('방화·단열 도료부터 펠트, 필름까지. 칠하고, 감싸고, 붙이는 방식으로 현장 조건에 맞춰 선택하세요.', 'Coatings, blankets and film: paint it, wrap it or stick it, whatever your site requires.'), '<a class="more rv" href="%s">%s %s</a>' % (url(cur, lp(lang, 'products/')), L('전체 제품 보기', 'All products'), ARROW))}
 <div class="groups">{gcards}</div></div></section>'''
     tabs2 = ''.join('<button type="button" data-t="%s" class="%s">%s</button>' % (s['id'], 'on' if i == 0 else '', esc(s[lang]['name'])) for i, s in enumerate(SECTORS))
     panels = ''
@@ -406,7 +419,7 @@ def page_home(lang):
 <div class="strip" id="strip">{cards}</div></section>'''
     tiles = [('target', L('제품 선택 가이드', 'Product Finder'), L('공간·온도·목적 3가지만 고르면 맞는 제품을 추천합니다.', 'Pick space, temperature and purpose to get a recommendation.'), 'products/finder/'),
              ('doc', L('카탈로그·브로슈어', 'Catalogs'), L('국문·영문 종합 카탈로그와 제품군별 리플릿.', 'Korean and English catalogs and product leaflets.'), 'resources/catalogs/'),
-             ('box', 'TDS·SDS', L('제품별 기술자료와 안전보건자료(MSDS).', 'Technical and safety data sheets for each product.'), 'resources/data-sheets/'),
+             ('box', L('TDS·SDS 요청', 'Request TDS & SDS'), L('제품별 기술자료와 안전보건자료(MSDS)는 요청 시 개별 제공합니다.', 'Technical and safety data sheets are provided individually on request.'), 'resources/data-sheets/'),
              ('tool', L('기술 상담', 'Technical Consultation'), L('도면·사양서를 첨부하면 엔지니어가 사양을 검토합니다.', 'Attach drawings and specs for an engineering review.'), 'contact/technical/')]
     tl = ''.join(f'''<a class="tile rv d{i}" href="{url(cur, lp(lang, p))}"><span class="ico">{ic(icn)}</span><h3>{t}</h3><p>{d}</p><span class="more">{L('바로가기', 'Go')} {ARROW}</span></a>''' for i, (icn, t, d, p) in enumerate(tiles))
     support = f'''<section class="sec"><div class="wrap">{sec_hd('Support', L('설계부터 시공까지,<br>필요한 자료를 한곳에', 'Everything you need,<br>from design to installation'))}<div class="tiles">{tl}</div></div></section>'''
@@ -418,18 +431,18 @@ def page_home(lang):
     news = f'''<section class="sec tight soft"><div class="wrap">{sec_hd('Newsroom', L('엑소스킨 소식', 'News'), '', '<a class="more rv" href="%s">%s %s</a>' % (url(cur, lp(lang, 'news/notices/')), L('전체 보기', 'View all'), ARROW))}
 <div class="news rv">{''.join('<a href="%s"><span class="cat">%s</span><h4>%s</h4><time>%s</time></a>' % (url(cur, lp(lang, 'news/notices/#' + n['id'])), n['cat'], n['t'], n['date']) for n in news_items)}</div></div></section>'''
     body = hero + about + products + apps + tech + strip + partner + support + news + cta_band(lang, cur)
-    write(lang, cur, '', L('엑소스킨(EXOSKIN)은 숴싱 신소재 한국 공식 총판으로, 에어로젤 방화도료·단열도료·단열 펠트·단열 필름 11종을 공급합니다. 견적·샘플 문의, TDS·SDS 자료 제공.',
+    write(lang, cur, '', L('엑소스킨(EXOSKIN)은 숴싱 신소재 한국 공식 총판으로, 에어로젤 방화도료·단열도료·단열 펠트·단열 필름 12종을 공급합니다. 견적·샘플 문의, TDS·SDS 자료 제공.',
                           'EXOSKIN, Official Korea Distributor of Shuoxing New Materials: aerogel fire-resistant coatings, insulation coatings, blankets and film. Request a quote or become a partner.'),
           body, over=True, keywords=L('에어로젤 방화도료, 에어로젤 단열도료, 내화도료, 철골 내화도료, 단열 펠트, 에어로젤 필름, 숴싱, 엑소스킨', 'aerogel fireproofing coating, aerogel insulation coating, aerogel blanket, thermal barrier, EXOSKIN, Shuoxing'))
 
 def news_list(lang):
     if lang == 'ko':
-        return [dict(id='n2', cat='공지', t='제품별 TDS·SDS 및 카탈로그 순차 등록 안내', date='2026.11.18',
-                     body='제조사 숴싱 신소재로부터 자료를 받는 대로 자료실에 제품별 기술자료(TDS), 안전보건자료(SDS), 국문·영문 카탈로그를 순차 등록합니다. 먼저 필요하신 자료는 자료 요청으로 문의해 주세요.'),
+        return [dict(id='n2', cat='공지', t='제품별 TDS·SDS 제공 방식 안내', date='2026.12.07',
+                     body='제품별 기술자료(TDS)와 안전보건자료(SDS)는 홈페이지에 게시하지 않고, 요청하시는 고객께 개별로 제공합니다. 제품 상세 페이지의 [자료 요청] 또는 자료실의 TDS·SDS 요청 페이지를 이용해 주세요. 국문·영문 카탈로그는 받는 대로 자료실에 순차 등록합니다.'),
                 dict(id='n1', cat='뉴스', t='엑소스킨(EXOSKIN) 홈페이지를 오픈했습니다', date='2026.11.18',
                      body='에어로젤 방화·단열 소재 전문 브랜드 엑소스킨의 공식 홈페이지를 열었습니다. 제품 11종의 사양과 적용분야, 견적·샘플 문의를 한곳에서 확인하실 수 있습니다.')]
-    return [dict(id='n2', cat='Notice', t='TDS, SDS and catalogs will be added progressively', date='Nov 18, 2026',
-                 body='We will publish technical data sheets, safety data sheets and English catalogs as we receive them from the manufacturer. If you need a document now, please send us a request.'),
+    return [dict(id='n2', cat='Notice', t='How to obtain TDS and SDS', date='Dec 7, 2026',
+                 body='Technical data sheets (TDS) and safety data sheets (SDS) are not published on this website; we provide them individually on request. Use [Request documents] on any product page or the Request TDS & SDS page. English catalogs will be added as we receive them.'),
             dict(id='n1', cat='News', t='The EXOSKIN website is now live', date='Nov 18, 2026',
                  body='Our new website brings together specifications, applications and quote requests for all eleven EXOSKIN aerogel products.')]
 
@@ -572,7 +585,7 @@ def page_products(lang):
     L = lambda a, b: a if k else b
     c0 = (L('제품', 'Products'), 'products/')
     cur = lp(lang, 'products/')
-    body = subvis(lang, cur, L('제품', 'Products'), L('4개 제품군 11종의 에어로젤 방화·단열 솔루션', 'Eleven aerogel fire-protection and insulation products in four families'), 'scene-04', [c0]) + lnb(lang, cur, 'products')
+    body = subvis(lang, cur, L('제품', 'Products'), L('4개 제품군 12종의 에어로젤 방화·단열 솔루션', 'Twelve aerogel fire-protection and insulation products in four families'), 'scene-04', [c0]) + lnb(lang, cur, 'products')
     cards = ''.join(pcard(lang, cur, p) for g in GROUPS for p in PRODUCTS if p['group'] == g['id'])
     body += f'''<div class="page"><div class="wrap">
 <div class="page-hd split" style="align-items:end"><div class="rv"><span class="eyebrow">All Products</span><h2 class="h2">{L('전체 제품', 'All products')}</h2></div><div class="rv d1" style="text-align:right"><a class="btn btn-line btn-sm" href="{url(cur, lp(lang, 'products/finder/'))}">{L('제품 선택 가이드로 찾기', 'Use the Product Finder')} {ARROW}</a></div></div>
@@ -603,7 +616,9 @@ def page_products(lang):
 <tr><td>{L('건축용', 'Building')}</td><td><a href="{url(cur, lp(lang, product_path(PR['P21'])))}">{esc(PR['P21'][lang]['name'])}</a></td><td>{L('상온', 'Ambient')}</td><td>{L('지붕·외벽 차열 단열', 'Roof & wall solar insulation')}</td></tr>
 <tr><td>{L('건축용', 'Building')}</td><td><a href="{url(cur, lp(lang, product_path(PR['P22'])))}">{esc(PR['P22'][lang]['name'])}</a></td><td>{L('상온', 'Ambient')}</td><td>{L('내벽 보온·결로 방지', 'Interior insulation, anti-condensation')}</td></tr>
 <tr><td>{L('설비용', 'Equipment')}</td><td><a href="{url(cur, lp(lang, product_path(PR['P23'])))}">{esc(PR['P23'][lang]['name'])}</a></td><td>200℃ / 400℃</td><td>{L('배관·저장탱크·보일러실', 'Pipes, tanks, boiler rooms')}</td></tr>
-<tr><td>{L('설비용', 'Equipment')}</td><td><a href="{url(cur, lp(lang, product_path(PR['P24'])))}">{esc(PR['P24'][lang]['name'])}</a></td><td>600~1500℃</td><td>{L('야금·유리·방위산업 고온 설비', 'Metallurgy, glass, defense equipment')}</td></tr></tbody></table></div></div>'''
+<tr><td>{L('설비용', 'Equipment')}</td><td><a href="{url(cur, lp(lang, product_path(PR['P24'])))}">{esc(PR['P24'][lang]['name'])}</a></td><td>600~1500℃</td><td>{L('야금·유리·방위산업 고온 설비', 'Metallurgy, glass, defense equipment')}</td></tr>
+<tr><td>{L('건축용', 'Building')}</td><td><a href="{url(cur, lp(lang, product_path(PR['P25'])))}">{esc(PR['P25'][lang]['name'])}</a></td><td>{L('상온', 'Ambient')}</td><td>{L('외벽 열반사·단열 마감', 'Heat-reflective exterior finish')}</td></tr></tbody></table></div>
+<div class="callout rv"><b>{L('병행 시공', 'Combined application')}</b> — {L('외벽·지붕 외부 시공에서는 보온·단열 도료(외벽용)로 단열층을 만들고, 그 위에 열반사·단열 도료(외벽용)를 마감층으로 올리는 병행 시공이 많이 쓰입니다.', 'On exterior walls and roofs, the insulation coating is often applied as the insulating layer with the reflective coating on top as the finish.')}</div></div>'''
         elif g['id'] == 'P30':
             extra = f'''<div class="block"><span class="eyebrow rv">Compare</span><h2 class="h3 rv">{L('두 가지 펠트, 이렇게 고르세요', 'Which blanket?')}</h2>
 <div class="tiles c2" style="margin-top:28px"><div class="tile rv"><span class="tag">{L('건축·설비용', 'Building & equipment')}</span><h3>{esc(PR['P31'][lang]['name'])}</h3><p>{L('배관·탱크·기계실·선박 등. 5·10mm 두께, 열전도율 ≤0.021 W/(m·K), A급 불연.', 'Pipes, tanks, plant rooms, ships. 5/10 mm, ≤0.021 W/(m·K), Class A non-combustible.')}</p></div>
@@ -647,16 +662,34 @@ def page_product(lang, p):
                  (L('본도', 'Main coat'), L('롤러·스프레이로 요구 성능에 맞는 도막 두께 확보', 'Roller or spray to the required film thickness')),
                  (L('상도·건조', 'Topcoat & cure'), L('필요 시 상도 마감, 건조 조건 준수', 'Optional topcoat; follow curing conditions'))]
     elif p['group'] == 'P30':
-        steps = [(L('표면 점검', 'Inspect'), L('설비 표면의 습기·이물질 제거', 'Clean and dry the surface')),
-                 (L('재단', 'Cut'), L('칼·가위로 필요한 치수에 맞춰 재단', 'Cut to size with a knife or scissors')),
-                 (L('감싸기', 'Wrap'), L('겹침부를 두고 감싸 틈을 없앰', 'Wrap with overlapping seams')),
-                 (L('고정·마감', 'Secure & finish'), L('밴드·테이프 고정 후 필요 시 외피 마감', 'Fix with bands or tape; jacket if needed'))]
+        steps = [(L('표면 점검·실측', 'Inspect & measure'), L('설비 표면의 습기·유분·이물질을 제거하고, 배관 둘레·설비 치수를 실측', 'Clean and dry the surface, then measure pipe circumferences and equipment dimensions')),
+                 (L('재단', 'Cut'), L('실측 치수에 겹침 여유를 더해 칼·가위로 재단', 'Cut with a knife or scissors to the measured size plus overlap allowance')),
+                 (L('감싸기·겹침', 'Wrap & overlap'), L('이음부를 충분히 겹쳐 틈이 없도록 감싸고, 여러 겹 시공 시 이음부가 서로 엇갈리게 배치', 'Wrap with generously overlapped seams so no gaps remain; stagger seams between layers in multi-layer work')),
+                 (L('고정·마감', 'Secure & finish'), L('밴드·철선·알루미늄 테이프로 고정하고, 실외·습한 곳은 금속 외피로 마감', 'Fix with bands, tie wire or aluminum tape; add a metal jacket outdoors or in damp areas'))]
     else:
         steps = [(L('세정', 'Clean'), L('부착면의 유분·먼지 제거', 'Remove oil and dust from the substrate')),
                  (L('재단', 'Cut'), L('부품 형상에 맞게 재단·타발', 'Cut or die-cut to shape')),
                  (L('부착', 'Apply'), L('이형지 제거 후 기포 없이 부착', 'Peel liner and apply without bubbles')),
                  (L('검사', 'Inspect'), L('들뜸·절연 상태 확인', 'Check adhesion and insulation'))]
     steps_h = ''.join('<div class="step rv d%d"><h4>%s</h4><p>%s</p></div>' % (i, a, b) for i, (a, b) in enumerate(steps))
+    if is_coat:
+        steps_note = L('※ 일반적인 시공 순서입니다. 도막 두께·소요량·건조 조건은 제품별 시공가이드(요청 시 제공)를 따릅니다.', '※ General sequence only. Film thickness, coverage and curing follow the product application guide (available on request).')
+    elif p['group'] == 'P30':
+        steps_note = L('※ 일반적인 시공 순서입니다. 재단 치수·겹침 폭·고정 간격과 시공 겹수는 배관 지름, 사용 온도, 설치 환경에 따라 달라지므로 시공 전 담당자와 상담해 주세요.', '※ General sequence only. Cut sizes, overlap width, fixing intervals and number of layers depend on pipe diameter, operating temperature and environment; please consult us before installation.')
+    else:
+        steps_note = L('※ 일반적인 시공 순서입니다. 재단 형상·부착 조건은 부품 설계에 따라 달라지므로 담당자와 상담해 주세요.', '※ General sequence only. Cut shapes and bonding conditions depend on the component design; please consult us.')
+    # 외벽 단열 도료 + 열반사 도료 병행 시공 안내
+    combo = ''
+    if p['id'] in ('P21', 'P25'):
+        mate = PR['P25' if p['id'] == 'P21' else 'P21']
+        combo = f'''<div class="block"><span class="eyebrow rv">System</span><h2 class="h3 rv">{L('병행 시공 안내', 'Combined application')}</h2>
+<div class="split" style="align-items:start;margin-top:28px"><div class="rv"><p class="lead" style="margin-top:0">{L('외벽·지붕 등 외부 시공에서는 <b>에어로젤 보온·단열 도료(외벽용)</b>와 <b>에어로젤 열반사·단열 도료(외벽용)</b>를 함께 시공하는 경우가 많습니다. 보온·단열 도료가 단열층을 이뤄 벽체를 통한 열 이동을 줄이고, 그 위에 시공하는 열반사·단열 도료가 태양 복사열을 반사해 표면의 열 흡수를 줄입니다.', 'On exterior walls and roofs, the <b>Aerogel Insulation Coating for Exterior Walls &amp; Roofs</b> and the <b>Aerogel Reflective Thermal Insulation Coating</b> are often applied together. The insulation coating forms the insulating layer that slows heat flow through the wall, and the reflective coating applied over it reflects solar radiation to cut surface heat absorption.')}</p></div>
+<div class="rv d1"><ol class="adv">
+<li>{L('바탕 처리 후 에어로젤 보온·단열 도료(외벽용)로 단열층 형성', 'After surface prep, build the insulating layer with the Aerogel Insulation Coating for Exterior Walls &amp; Roofs')}</li>
+<li>{L('단열층 위에 에어로젤 열반사·단열 도료(외벽용)를 마감층으로 시공', 'Apply the Aerogel Reflective Thermal Insulation Coating over it as the finish layer')}</li>
+<li>{L('단열(전도열 차단)과 열반사(복사열 차단)를 함께 구현해 냉방 부하 절감', 'Insulation (conducted heat) plus reflection (solar radiation) for lower cooling loads')}</li></ol>
+<p class="note">{L('※ 층별 도막 두께와 시공 순서는 바탕재와 현장 조건에 따라 달라지므로 시공 전 담당자와 상담해 주세요.', '※ Film build and sequence for each layer depend on the substrate and site; please consult us before application.')}</p>
+<p style="margin-top:16px"><a class="more" href="{url(cur, lp(lang, product_path(mate)))}">{L('함께 쓰는 제품', 'Use with')}: {esc(mate[lang]['name'])} {ARROW}</a></p></div></div></div>'''
     related = [x for x in PRODUCTS if x['group'] == p['group'] and x['id'] != p['id']][:3]
     if len(related) < 2:
         related += [PR[i] for sid in p['spaces'] for i in SP[sid]['products'] if i != p['id'] and PR[i] not in related][:3 - len(related)]
@@ -664,15 +697,17 @@ def page_product(lang, p):
     body += f'''<div class="page"><div class="wrap">
 <div class="block pd-top"><figure class="pd-ph rv"><img src="{img(cur, p['img'])}" alt="{esc(t['name'])}" style="object-position:{p['pos']}"><figcaption>{L('적용 예시 이미지 · 제품 사진 준비 중', 'Illustrative application image')}</figcaption></figure>
 <div class="pd-info rv d1"><span class="tag">No.{p['no']:02d} · {esc(g[lang]['name'])}</span><h2>{esc(t['name'])}</h2><p class="en">{esc(other)}</p><p class="sum">{esc(t['sum'])}</p><div class="chipset">{chips}</div>
-<div class="btns"><a class="btn btn-pri" href="{qurl}">{L('견적·샘플 문의', 'Request a Quote')} {ARROW}</a><a class="btn btn-line" href="{url(cur, lp(lang, 'resources/data-sheets/'))}">{L('TDS 받기', 'Get TDS')}</a></div>
+<div class="btns"><a class="btn btn-pri" href="{qurl}">{L('견적·샘플 문의', 'Request a Quote')} {ARROW}</a><a class="btn btn-line" href="{doc_mail(lang, p)}">{L('자료 요청', 'Request documents')}</a></div>
 <div class="pd-origin"><span><b>{L('제조원', 'Manufacturer')}</b>{L('숴싱 신소재(중국)', 'Shuoxing New Materials (China)')}</span><span><b>{L('공급', 'Supplied by')}</b>EXOSKIN</span></div></div></div>
 <div class="block"><span class="eyebrow rv">Features</span><h2 class="h3 rv">{L('제품 특징', 'Features')}</h2><div class="feat-grid">{feats}</div></div>
 <div class="block split" style="align-items:start"><div class="rv"><span class="eyebrow">Benefits</span><h2 class="h3">{L('이런 점이 좋습니다', 'Why choose it')}</h2></div><ol class="adv">{advs}</ol></div>
+{combo}
 <div class="block"><span class="eyebrow rv">Applications</span><h2 class="h3 rv">{L('적용 공간', 'Where to use it')}</h2><div class="space-links">{spaces}</div></div>
 <div class="block"><span class="eyebrow rv">Specifications</span><h2 class="h3 rv">{L('기술 사양', 'Technical data')}</h2><div class="tbl-wrap rv" style="margin-top:28px"><table class="tbl"><tbody>{spec_rows}</tbody></table></div>{note_test(lang)}</div>
-<div class="block"><span class="eyebrow rv">Application</span><h2 class="h3 rv">{L('시공 방법', 'How to apply')}</h2><div class="steps">{steps_h}</div><p class="note">{L('※ 일반적인 시공 순서입니다. 도막 두께·소요량·건조 조건은 제품별 시공가이드(수령 후 게시)를 따릅니다.', '※ General sequence only. Film thickness, coverage and curing follow the product application guide (to be published).')}</p></div>
-<div class="block"><span class="eyebrow rv">Downloads</span><h2 class="h3 rv">{L('인증·자료 다운로드', 'Documents')}</h2><div class="dl">{''.join('<div class="rv">%s<span><b>%s</b><span class="pending">%s</span></span></div>' % (ic('doc'), a, L('준비 중', 'Coming soon')) for a in ['TDS', 'SDS', L('시험성적서', 'Test report')])}</div>
-<p style="margin-top:20px"><a class="more" href="{url(cur, lp(lang, 'contact/technical/'))}?product={p['id']}">{L('자료가 먼저 필요하시면 요청해 주세요', 'Need a document now? Ask us')} {ARROW}</a></p></div>
+<div class="block"><span class="eyebrow rv">Application</span><h2 class="h3 rv">{L('시공 방법', 'How to apply')}</h2><div class="steps">{steps_h}</div><p class="note">{steps_note}</p></div>
+<div class="block"><span class="eyebrow rv">Documents</span><h2 class="h3 rv">{L('기술 자료 요청', 'Request documents')}</h2><div class="dl">{''.join('<div class="rv">%s<span><b>%s</b><span class="pending">%s</span></span></div>' % (ic('doc'), a, L('요청 시 제공', 'On request')) for a in ['TDS', 'SDS', L('시험성적서', 'Test report')])}</div>
+<p class="note">{L('※ TDS·SDS 등 기술 자료는 홈페이지에 공개하지 않으며, 요청하신 고객께 개별로 제공합니다.', '※ TDS, SDS and other technical documents are not published online; we provide them individually on request.')}</p>
+<p style="margin-top:20px"><a class="btn btn-line" href="{doc_mail(lang, p)}">{L('자료 요청하기', 'Request documents')} {ARROW}</a></p></div>
 <div class="block"><span class="eyebrow rv">Related</span><h2 class="h3 rv">{L('함께 보면 좋은 제품', 'Related products')}</h2><div class="pgrid" style="margin-top:28px">{''.join(pcard(lang, cur, r, False) for r in related)}</div></div>
 </div></div>''' + cta_band(lang, cur, p['img'], L('%s<br>견적이 필요하신가요?' % esc(t['name']), 'Need a quote for<br>%s?' % esc(t['name'])))
     write(lang, cur, t['name'], t['sum'], body, keywords='%s, %s' % (t['name'], g[lang]['name']))
@@ -692,7 +727,7 @@ def page_finder(lang):
 <div class="finder" id="finder"><div class="fq rv" data-key="sector"><h3><span>1</span>{L('어디에 시공하나요?', 'Where will it be used?')}</h3><div class="opts">{q1}</div></div>
 <div class="fq rv" data-key="temp"><h3><span>2</span>{L('사용 온도는 어느 정도인가요?', 'What is the operating temperature?')}</h3><div class="opts">{q2}</div></div>
 <div class="fq rv" data-key="purpose"><h3><span>3</span>{L('무엇이 가장 필요한가요?', 'What do you need most?')}</h3><div class="opts">{q3}</div></div>
-<div class="finder-res"><h3 class="h3">{L('추천 제품', 'Recommended')} <span id="finder-count" style="color:var(--green)">11</span></h3><div class="pgrid" id="finder-out"></div></div></div>
+<div class="finder-res"><h3 class="h3">{L('추천 제품', 'Recommended')} <span id="finder-count" style="color:var(--green)">{len(PRODUCTS)}</span></h3><div class="pgrid" id="finder-out"></div></div></div>
 <div class="block"><h2 class="h3 rv">{L('전 제품 비교표', 'Compare all products')}</h2><div class="tbl-wrap rv" style="margin-top:28px"><table class="tbl"><thead><tr><th>{L('제품', 'Product')}</th><th>{L('구분', 'Type')}</th><th>{L('핵심 사양', 'Key data')}</th></tr></thead><tbody>{rows}</tbody></table></div>{note_test(lang)}</div>
 </div></div>
 <script>window.ES_PRODUCTS={json.dumps(data, ensure_ascii=False)};</script>''' + cta_band(lang, cur)
@@ -852,11 +887,11 @@ def page_resources(lang):
     cur = lp(lang, 'resources/')
     body = subvis(lang, cur, L('자료실', 'Resources'), L('카탈로그, TDS·SDS, 시방서, 영상', 'Catalogs, data sheets, guides and videos'), 'scene-03', [c0]) + lnb(lang, cur, 'resources')
     items = [('doc', L('카탈로그·브로슈어', 'Catalogs & Brochures'), L('국문·영문 종합 카탈로그, 제품군별 리플릿', 'Korean and English catalogs, product leaflets'), 'resources/catalogs/'),
-             ('box', 'TDS·SDS', L('제품별 기술자료·안전보건자료', 'Technical and safety data sheets'), 'resources/data-sheets/'),
+             ('box', L('TDS·SDS 요청', 'Request TDS & SDS'), L('제품별 기술자료·안전보건자료는 요청 시 개별 제공', 'Technical and safety data sheets, provided on request'), 'resources/data-sheets/'),
              ('tool', L('시방서·시공가이드', 'Specs & Guides'), L('표준 시방서, 시공 가이드, CAD 상세도, 소요량 계산표', 'Specifications, application guides, CAD details, coverage calculator'), 'resources/guides/'),
              ('play', L('영상', 'Videos'), L('시공 과정과 화염 시험 영상', 'Application and flame-test videos'), 'resources/videos/')]
     body += f'''<div class="page"><div class="wrap"><div class="tiles">{''.join('<a class="tile rv d%d" href="%s"><span class="ico">%s</span><h3>%s</h3><p>%s</p><span class="more">%s %s</span></a>' % (i, url(cur, lp(lang, p)), ic(a), b, c, L('바로가기', 'Go'), ARROW) for i, (a, b, c, p) in enumerate(items))}</div>
-<div class="callout rv" style="margin-top:48px"><b>{L('자료 등록 안내', 'Note')}</b> — {L('자료는 제조사로부터 받는 대로 순차 등록합니다. 카탈로그는 바로 내려받을 수 있고, TDS·SDS·시방서는 이메일 입력 후 받으실 수 있습니다.', 'Documents are added as we receive them. Catalogs are open downloads; TDS, SDS and guides require a short form.')}</div></div></div>'''
+<div class="callout rv" style="margin-top:48px"><b>{L('자료 등록 안내', 'Note')}</b> — {L('카탈로그 등 자료는 제조사로부터 받는 대로 순차 등록합니다. TDS·SDS는 홈페이지에 게시하지 않으며, 요청하시면 담당자가 개별로 보내 드립니다.', 'Catalogs and other materials are added as we receive them. TDS and SDS are not published on the website; we send them individually on request.')}</div></div></div>'''
     write(lang, cur, L('자료실', 'Resources'), L('엑소스킨 카탈로그, TDS·SDS, 시방서·시공가이드, 영상 자료.', 'EXOSKIN catalogs, TDS/SDS, guides and videos.'), body)
 
     def dl_page(path, title, desc, image, inner):
@@ -867,11 +902,14 @@ def page_resources(lang):
 
     dl_page('resources/catalogs/', L('카탈로그·브로슈어', 'Catalogs & Brochures'), L('영업·설계용 종합 자료', 'Sales and specification materials'), 'scene-02',
             lambda cur: '<div class="dl">%s</div>' % ''.join('<div class="rv">%s<span><b>%s</b><span class="pending">%s</span></span></div>' % (ic('doc'), a, L('제작 중', 'In production')) for a in [L('EXOSKIN 종합 카탈로그 (국문)', 'EXOSKIN catalog (Korean)'), L('EXOSKIN 종합 카탈로그 (영문)', 'EXOSKIN catalog (English)'), L('방화도료 리플릿', 'Fire-resistant coatings leaflet'), L('보온·단열 도료 리플릿', 'Insulation coatings leaflet'), L('단열 펠트 리플릿', 'Blankets leaflet'), L('단열 필름 리플릿', 'Film leaflet')]))
-    dl_page('resources/data-sheets/', 'TDS·SDS' if k else 'TDS & SDS', L('제품별 기술자료·안전보건자료', 'Technical and safety data sheets'), 'scene-04',
-            lambda cur: '<div class="tbl-wrap rv"><table class="tbl"><thead><tr><th>%s</th><th>TDS</th><th>%s</th><th></th></tr></thead><tbody>%s</tbody></table></div><p class="note">%s</p>' % (
-                L('제품', 'Product'), L('SDS (MSDS)', 'SDS (GHS)'),
-                ''.join('<tr><td><a href="%s">%s</a></td><td><span class="pending">%s</span></td><td><span class="pending">%s</span></td><td><a href="%s?product=%s">%s</a></td></tr>' % (url(cur, lp(lang, product_path(p))), esc(p[lang]['name']), L('준비 중', 'Coming'), L('준비 중', 'Coming'), url(cur, lp(lang, 'contact/technical/')), p['id'], L('자료 요청', 'Request')) for p in PRODUCTS),
-                L('※ SDS는 국내용 한글 MSDS 양식으로 제공합니다.', '※ SDS are provided in GHS format (English).')))
+    dl_page('resources/data-sheets/', L('TDS·SDS 요청', 'Request TDS & SDS'), L('기술자료·안전보건자료는 요청 시 개별 제공합니다', 'Technical and safety data sheets are provided on request'), 'scene-04',
+            lambda cur: '<div class="callout rv" style="margin-top:0;margin-bottom:40px"><b>%s</b> — %s</div><div class="tbl-wrap rv"><table class="tbl"><thead><tr><th>%s</th><th>%s</th><th></th></tr></thead><tbody>%s</tbody></table></div><p class="note">%s</p>' % (
+                L('자료 제공 방식', 'How to get documents'),
+                L('TDS(기술자료)와 SDS(안전보건자료)는 홈페이지에서 공개·다운로드하지 않고, 요청하신 고객께 담당자가 개별로 보내 드립니다. 아래 표에서 제품별 [자료 요청]을 누르거나 %s 로 제품명과 용도를 보내 주세요.' % ('<a href="%s">%s</a>' % (doc_mail(lang), SITE['email'])),
+                  'TDS and SDS are not published or downloadable on this website. Our team sends them to you individually on request. Click [Request] for the product below, or email %s with the product name and application.' % ('<a href="%s">%s</a>' % (doc_mail(lang), SITE['email']))),
+                L('제품', 'Product'), L('제공 자료', 'Available on request'),
+                ''.join('<tr><td><a href="%s">%s</a></td><td>%s</td><td><a class="more" href="%s">%s %s</a></td></tr>' % (url(cur, lp(lang, product_path(p))), esc(p[lang]['name']), L('TDS · SDS · 시험성적서', 'TDS · SDS · Test report'), doc_mail(lang, p), L('자료 요청', 'Request'), ARROW) for p in PRODUCTS),
+                L('※ SDS는 국내용 한글 MSDS 양식으로 제공합니다. 시험성적서는 확보된 제품에 한해 제공합니다.', '※ SDS are provided in GHS format (English). Test reports are provided where available.')))
     dl_page('resources/guides/', L('시방서·시공가이드', 'Specs & Application Guides'), L('설계·시공 실무 자료', 'For designers and applicators'), 'scene-01',
             lambda cur: '<div class="dl">%s</div>' % ''.join('<div class="rv">%s<span><b>%s</b><span class="pending">%s</span></span></div>' % (ic(i), a, L('준비 중', 'Coming soon')) for i, a in [('doc', L('표준 시방서', 'Standard specification')), ('tool', L('제품별 시공 가이드', 'Application guides')), ('layers', L('CAD 상세도', 'CAD details')), ('box', L('소요량 계산표', 'Coverage calculator'))]))
     dl_page('resources/videos/', L('영상', 'Videos'), L('시공 과정과 화염 시험', 'Application and flame tests'), 'scene-05',
